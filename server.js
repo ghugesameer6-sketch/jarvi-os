@@ -6,7 +6,7 @@ import rateLimit from "express-rate-limit";
 const app = express();
 const PORT = process.env.PORT || 10000;
 const API_KEY = process.env.GEMINI_API_KEY;
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = "gemini-3.8-flash";
 
 app.use(helmet());
 app.set("trust proxy", 1);
