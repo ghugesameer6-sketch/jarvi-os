@@ -226,5 +226,5 @@ ${JSON.stringify(memory).slice(0, 6000)}
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console it.log("JARVI Cloud Brain running on " + PORT);
+  console.log("JARVI Cloud Brain running on " + PORT);
 });
