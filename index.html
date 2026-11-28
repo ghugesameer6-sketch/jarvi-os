@@ -734,26 +734,58 @@ var qhist = [];
 try { var savedHistory = JSON.parse(lsGet(HISTORY_KEY) || '[]'); if (Array.isArray(savedHistory)) qhist = savedHistory.filter(function (m) { return m && ['user','assistant'].includes(m.role) && typeof m.content === 'string'; }).slice(-24); } catch (e) { qhist = []; }
 function rememberTurn(q, a) { qhist.push({ role: 'user', content: q }, { role: 'assistant', content: a }); qhist = qhist.slice(-24); lsSet(HISTORY_KEY, JSON.stringify(qhist)); }
 async function brainAnswer(q, onDelta) {
-  var history = qhist.slice(-12).map(function (m) { return { role: m.role === 'assistant' ? 'model' : 'user', text: m.content }; });
-  var memory = { recent_conversation: qhist.slice(-24), note: 'Recent conversation is stored locally in this browser.' };
-  var cloudError = null;
-  if (!S.airgap) {
-    try {
-      var response = await fetch(CLOUD_BRAIN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q, history: history, memory: memory }) });
-      var data = await response.json();
-      if (!response.ok || !data || !data.answer) throw new Error(data && data.error ? data.error : 'Cloud brain unavailable');
-      var answer = String(data.answer).trim(); rememberTurn(q, answer); onDelta(answer); return answer;
-    } catch (e) { cloudError = e; }
+  var history = qhist.slice(-12).map(function (m) {
+    return {
+      role: m.role === 'assistant' ? 'model' : 'user',
+      text: m.content
+    };
+  });
+
+  var memory = {
+    recent_conversation: qhist.slice(-24),
+    note: 'Recent conversation is stored locally in this browser.'
+  };
+
+  if (S.airgap) {
+    throw new Error('Air-gap is ON. Turn it OFF to use Cloud AI.');
   }
-  if (llm.engine) {
-    var msgs = [{ role: 'system', content: SYS + ' Recent conversation memory: ' + JSON.stringify(qhist.slice(-12)) }].concat(qhist.slice(-8), [{ role: 'user', content: q }]), out = '';
-    var stream = await llm.engine.chat.completions.create({ messages: msgs, stream: true, max_tokens: 320, temperature: 0.4 });
-    for await (var chunk of stream) { var d = chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content; if (d) { out += d; onDelta(out); } }
-    out = out.trim(); rememberTurn(q, out); return out;
+
+  try {
+    var response = await fetch(CLOUD_BRAIN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: q,
+        history: history,
+        memory: memory
+      })
+    });
+
+    var data = await response.json();
+
+    if (!response.ok || !data || !data.answer) {
+      throw new Error(
+        data && data.error
+          ? data.error
+          : 'Cloud AI is unavailable.'
+      );
+    }
+
+    var answer = String(data.answer).trim();
+
+    rememberTurn(q, answer);
+    onDelta(answer);
+
+    return answer;
+
+  } catch (error) {
+    throw new Error(
+      'JARVI Cloud AI connection failed: ' +
+      (error.message || 'Please try again.')
+    );
   }
-  if (S.airgap) throw new Error('Air-gap is ON. Turn it OFF for Cloud AI, or load a Local Brain model for offline chat.');
-  throw new Error('Cloud AI could not connect' + (cloudError && cloudError.message ? ': ' + cloudError.message : '') + '. Load a Local Brain model for offline fallback.');
 }
+
 
 /* simple maths done locally (small models are bad at arithmetic) */
 function num(s) { return parseFloat(String(s).replace(/,/g, '')); }
