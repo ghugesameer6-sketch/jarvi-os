@@ -9,6 +9,7 @@ const API_KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 app.use(helmet());
+app.set("trust proxy", 1);
 app.use(cors({ origin: "https://ghugesameer6-sketch.github.io" }));
 app.use(express.json({ limit: "64kb" }));
 app.use("/api/", rateLimit({ windowMs: 60000, limit: 20 }));
