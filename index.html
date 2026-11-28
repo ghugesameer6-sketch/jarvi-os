@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JARVI OS</title>
+<meta name="theme-color" content="#05070a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVI">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:'Chakra Petch';font-weight:400 700;src:local('Chakra Petch'),url('fonts/ChakraPetch-Medium.woff2') format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400 500;src:local('IBM Plex Mono'),url('fonts/IBMPlexMono-Regular.woff2') format('woff2')}
+[hidden]{display:none!important}
+img{max-width:100%}
+/* Layout concept: a spacecraft bridge console. One screen: left module panel, a titanium porthole with an arc-reactor core in the centre, live instruments on the right, and a command bar that never leaves the bottom. */
+:root{
+  --ob:#05070a; --ob2:#0b1118; --ti:#d3dae5; --tx:#c0cad8; --mut:#8b99ad; --line:rgba(170,200,225,.14);
+  --cy:#38e8ff; --vi:#8f6bff;
+  --disp:'Chakra Petch',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ob);color:var(--tx);font-family:var(--disp);font-size:17px;line-height:1.45;overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--ob)}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-radius:8px}
+#stage{position:fixed;inset:0;width:100%;height:100%;z-index:1;display:block}
+.bgfx{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 70% 55% at 50% 42%,color-mix(in srgb,var(--vi) 16%,transparent),transparent 70%),radial-gradient(ellipse 50% 40% at 85% 90%,color-mix(in srgb,var(--cy) 12%,transparent),transparent 70%),linear-gradient(180deg,#05070a,#070b11 60%,#04060a)}
+.vig{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(3,5,8,.8) 100%),repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px)}
+
+.os{position:relative;z-index:5;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;padding-top:env(safe-area-inset-top,0px);padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:14px;padding:10px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.32em;font-size:15px;color:#eef3f9}
+.crumb{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase;white-space:nowrap}
+.crumb b{color:var(--cy);font-weight:500}
+.sp{flex:1}
+.leds{display:flex;gap:8px}
+.led{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 11px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.035);font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ti);text-transform:uppercase;white-space:nowrap}
+.led::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cy);box-shadow:0 0 9px var(--cy)}
+body.airgap .led.net::before{background:var(--vi);box-shadow:0 0 9px var(--vi)}
+.clock{font-family:var(--mono);font-size:13px;color:var(--ti);letter-spacing:.1em}
+
+/* main grid */
+.main{min-height:0;display:grid;gap:16px;grid-template-columns:minmax(300px,380px) minmax(0,1fr) minmax(250px,310px);padding:6px 0 12px}
+.left{min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;scrollbar-width:thin;padding:2px}
+.center{min-height:0;min-width:0;display:grid;place-items:center;position:relative}
+.right{min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;scrollbar-width:thin;padding:2px}
+
+/* rail */
+.rail{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px;border-radius:14px;border:1px solid var(--line);background:rgba(10,15,22,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:56px;border-radius:10px;border:1px solid transparent;background:transparent;cursor:pointer;color:var(--mut);font-size:11px;letter-spacing:.14em;text-transform:uppercase;transition:color .2s,background .2s,border-color .2s}
+.rail button:hover{color:#fff}
+.rail button[aria-selected="true"]{color:var(--cy);background:color-mix(in srgb,var(--cy) 10%,transparent);border-color:color-mix(in srgb,var(--cy) 45%,transparent)}
+
+/* panels */
+.pan{position:relative;padding:20px 20px 22px;border-radius:14px;background:linear-gradient(180deg,rgba(22,30,43,.78),rgba(8,12,18,.82));border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 18px 50px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.pan::before,.pan::after{content:"";position:absolute;top:8px;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8edf4,#6d7889);opacity:.8}
+.pan::before{left:8px}.pan::after{right:8px}
+.lab{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--mut);text-transform:uppercase;margin-bottom:14px}
+.lab i{width:6px;height:6px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.mod{animation:enter .55s cubic-bezier(.2,.8,.2,1)}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.28em;color:var(--cy);text-transform:uppercase}
+.wordmark{margin-top:8px;font-weight:700;font-size:clamp(54px,7vw,84px);line-height:1;letter-spacing:.12em;background:linear-gradient(180deg,#fff,#c3ccd9 50%,#6b7788);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px color-mix(in srgb,var(--cy) 30%,transparent))}
+.mod h2{font-weight:600;font-size:clamp(24px,2.6vw,32px);line-height:1.15;color:#f0f5fb;margin-top:8px}
+.mod p.lead{margin-top:12px;font-size:19px;color:#c9d3e0}
+.mod p.sub{margin-top:10px;color:#a9b6c7}
+.btnrow{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line);cursor:pointer;font-weight:600;font-size:14px;letter-spacing:.14em;text-transform:uppercase;transition:transform .2s,box-shadow .2s,border-color .2s;background:rgba(255,255,255,.04);color:var(--ti)}
+.btn:hover{transform:translateY(-2px);border-color:var(--cy)}
+.btn.pri{background:linear-gradient(135deg,var(--cy),color-mix(in srgb,var(--cy) 45%,#5aa8ff));color:#03141a;border-color:transparent;box-shadow:0 0 28px color-mix(in srgb,var(--cy) 35%,transparent)}
+.try{display:flex;flex-direction:column;gap:9px;margin-top:16px}
+.try button{display:block;width:100%;min-height:50px;padding:10px 14px;text-align:left;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.035);cursor:pointer;color:var(--ti);font-size:17px;transition:border-color .2s,background .2s,transform .2s}
+.try button:hover{border-color:var(--cy);background:color-mix(in srgb,var(--cy) 8%,transparent);transform:translateX(3px)}
+.try small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.22em;color:var(--cy);text-transform:uppercase;margin-bottom:3px}
+.meter-row{margin-bottom:16px}
+.meter-row .t{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--mut);text-transform:uppercase;margin-bottom:7px}
+.meter-row .t b{color:var(--cy);font-weight:500}
+.meter{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;height:14px}
+.meter i{border-radius:2px;background:rgba(255,255,255,.08);transition:background .25s,box-shadow .25s}
+.meter i.on{background:linear-gradient(180deg,var(--cy),color-mix(in srgb,var(--cy) 45%,#000));box-shadow:0 0 8px color-mix(in srgb,var(--cy) 70%,transparent)}
+.meter i.hot{background:linear-gradient(180deg,var(--vi),color-mix(in srgb,var(--vi) 45%,#000));box-shadow:0 0 8px color-mix(in srgb,var(--vi) 70%,transparent)}
+.egress{font-weight:700;font-size:44px;line-height:1;color:#f1f6fb;filter:drop-shadow(0 0 16px color-mix(in srgb,var(--cy) 40%,transparent))}
+.term{position:relative;height:120px;margin-top:14px;overflow:hidden;font-family:var(--mono);font-size:12px;line-height:1.5;color:color-mix(in srgb,var(--cy) 70%,#fff);-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+.term div{animation:scrollup 22s linear infinite}
+.term p{margin:0 0 6px;white-space:nowrap}
+.row3{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row3:last-child{border-bottom:0}
+.row3 .ic{flex:none;width:46px;height:46px;display:grid;place-items:center;border-radius:12px;border:1px solid color-mix(in srgb,var(--cy) 40%,transparent);background:color-mix(in srgb,var(--cy) 8%,transparent);color:var(--cy)}
+.row3 h3{font-weight:600;font-size:16px;letter-spacing:.06em;color:#f0f5fb}
+.row3 p{font-size:15px;color:var(--mut);line-height:1.3}
+.sw{margin-left:auto;flex:none;position:relative;width:56px;height:32px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.07);cursor:pointer;transition:background .25s,border-color .25s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ti);transition:transform .25s}
+.sw[aria-checked="true"]{background:color-mix(in srgb,var(--vi) 45%,transparent);border-color:var(--vi)}
+.sw[aria-checked="true"]::after{transform:translateX(24px);background:#fff}
+
+/* porthole */
+.port{position:relative;width:var(--ps,520px);height:var(--ps,520px);flex:none}
+.port .glow{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 90px color-mix(in srgb,var(--cy) 28%,transparent),inset 0 0 70px rgba(0,0,0,.85),inset 0 0 0 2px rgba(0,0,0,.7)}
+.port .bz{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 215deg,#8590a0,#eef2f7,#788392,#d9e0ea,#6a7484,#f1f4f8,#7c8696,#cdd5e0,#8590a0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 22px),#000 calc(100% - 21px));mask:radial-gradient(farthest-side,transparent calc(100% - 22px),#000 calc(100% - 21px));filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.port .bz2{position:absolute;inset:22px;border-radius:50%;border:1px solid rgba(0,0,0,.7);box-shadow:0 0 0 1px rgba(255,255,255,.1),inset 0 0 40px rgba(0,0,0,.6)}
+.port .sheen{position:absolute;inset:23px;border-radius:50%;background:linear-gradient(130deg,rgba(255,255,255,.1),transparent 32%,transparent 70%,rgba(255,255,255,.04));pointer-events:none}
+.port svg{position:absolute;inset:-4.5%;width:109%;height:109%;pointer-events:none}
+.port .r1{transform-origin:50% 50%;animation:rot 90s linear infinite}
+.port .r2{transform-origin:50% 50%;animation:rot 140s linear infinite reverse}
+.cap{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:.3em;color:var(--mut);text-transform:uppercase;pointer-events:none}
+.cap b{color:var(--cy);font-weight:500}
+
+/* right widgets */
+.scope{display:block;width:100%;height:84px;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
+.kv{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin-top:10px}
+.kv b{color:var(--ti);font-weight:500;text-align:right}
+.active{display:flex;flex-wrap:wrap;gap:8px}
+.active:empty::before{content:"No active timers or notes";font-size:15px;color:var(--mut)}
+.tag{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-family:var(--mono);font-size:13px;color:var(--ti)}
+.tag.t b{color:var(--cy);font-weight:500}
+
+/* activity */
+.act{display:flex;flex-direction:column;min-height:0;max-height:34dvh;border-radius:14px 14px 0 0;border:1px solid var(--line);border-bottom:0;background:linear-gradient(180deg,rgba(14,20,30,.88),rgba(8,12,18,.92));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.act-h{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 16px;font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--mut);text-transform:uppercase}
+.act-h .st{flex:1;color:var(--cy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);display:grid;place-items:center;cursor:pointer;color:var(--ti);flex:none}
+.ib:hover{border-color:var(--cy)}
+.ib[aria-pressed="false"]{color:var(--mut);opacity:.7}
+#log{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 14px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.act.min #log{display:none}
+.msg{max-width:92%;padding:10px 14px;border-radius:12px;font-size:17px;line-height:1.4;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:color-mix(in srgb,var(--cy) 15%,transparent);border:1px solid color-mix(in srgb,var(--cy) 40%,transparent);color:#eaf6fb}
+.msg.sys{align-self:flex-start;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.task{align-self:stretch;display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-family:var(--mono);font-size:13px;letter-spacing:.04em;animation:enter .4s cubic-bezier(.2,.8,.2,1)}
+.tic{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--cy);border-top-color:transparent;animation:spin .8s linear infinite}
+.task.ok .tic{animation:none;background:var(--cy);box-shadow:0 0 10px var(--cy);position:relative}
+.task.ok .tic::after{content:"";position:absolute;left:3.5px;top:0;width:5px;height:9px;border:solid #031418;border-width:0 2px 2px 0;transform:rotate(40deg)}
+.task.bad{border-color:color-mix(in srgb,var(--vi) 60%,transparent)}
+.task.bad .tic{animation:none;border-color:var(--vi)}
+.ans{align-self:stretch;padding:14px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--vi) 45%,transparent);background:linear-gradient(155deg,color-mix(in srgb,var(--vi) 14%,transparent),rgba(255,255,255,.02));animation:enter .5s cubic-bezier(.2,.8,.2,1)}
+.ans b{display:block;font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.22em;color:color-mix(in srgb,var(--vi) 55%,#fff);text-transform:uppercase;margin-bottom:5px}
+.ans p{font-size:19px;color:#f0f5fb;overflow-wrap:anywhere}
+
+/* command bar */
+.cmdbar{padding:8px 0 calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:rgba(5,8,12,.92);margin-left:calc(-1 * max(14px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(14px,env(safe-area-inset-right,0px)));padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;color:var(--ti);font-size:15px;white-space:nowrap}
+.chips button:hover{border-color:var(--cy)}
+.comp{display:flex;align-items:flex-end;gap:10px;max-width:980px;margin:0 auto}
+.mic{flex:none;position:relative;width:58px;height:58px;border-radius:50%;border:1px solid color-mix(in srgb,var(--cy) 65%,transparent);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--cy) 40%,#fff),color-mix(in srgb,var(--cy) 22%,#04141a) 60%);cursor:pointer;display:grid;place-items:center;color:#fff;box-shadow:0 0 30px color-mix(in srgb,var(--cy) 40%,transparent)}
+.mic .bars{display:none;gap:3px;align-items:center;height:22px}
+.mic .bars i{display:block;width:3px;height:6px;border-radius:2px;background:#031418;animation:bar .9s ease-in-out infinite}
+.mic .bars i:nth-child(2){animation-delay:.12s}.mic .bars i:nth-child(3){animation-delay:.24s}.mic .bars i:nth-child(4){animation-delay:.36s}.mic .bars i:nth-child(5){animation-delay:.48s}
+.mic.on{background:var(--cy);color:#031418;box-shadow:0 0 40px var(--cy)}
+.mic.on svg{display:none}.mic.on .bars{display:flex}
+#cmd{flex:1;min-width:0;max-height:110px;resize:none;padding:16px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#f0f5fb;font:inherit;font-size:18px;line-height:1.3}
+#cmd::placeholder{color:#7d8da3}
+#cmd:focus{outline:none;border-color:var(--cy);box-shadow:0 0 0 3px color-mix(in srgb,var(--cy) 22%,transparent)}
+.send{flex:none;width:58px;height:58px;border-radius:14px;border:0;cursor:pointer;background:linear-gradient(135deg,var(--cy),#5aa8ff);color:#03141a;display:grid;place-items:center}
+.send:disabled{opacity:.45;cursor:default}
+#hintline{max-width:980px;margin:6px auto 0;min-height:20px;font-size:14px;color:var(--cy)}
+.fine{max-width:980px;margin:0 auto;font-size:12px;line-height:1.35;color:var(--mut)}
+
+/* local brain bar */
+.brainbar{padding:14px 16px}
+.bb-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bb-top .lab{flex:0 0 100%;margin:0}
+#bsel{flex:1;min-width:0}
+#bsel{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ti);font:inherit;font-size:15px}
+#bsel option{background:#0b1118;color:#d3dae5}
+#bload{min-height:44px;padding:0 18px}
+.bprog{height:4px;margin-top:12px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.bprog i{display:block;height:100%;width:var(--p,0%);background:linear-gradient(90deg,var(--vi),var(--cy));transition:width .3s}
+.bmsg{margin-top:10px;font-size:14px;line-height:1.35;color:var(--mut);overflow-wrap:anywhere}
+@media (max-width:760px){.fine{display:none}}
+
+/* intro */
+.intro{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;animation:introOut 1.1s ease 3.3s forwards}
+.intro .word{font-weight:700;font-size:clamp(50px,11vw,140px);letter-spacing:.2em;margin-right:-.2em;color:#eef3f9;filter:drop-shadow(0 0 26px color-mix(in srgb,var(--cy) 55%,transparent))}
+.ilet{display:inline-block;opacity:0;animation:ltr 1.1s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(.7s + var(--i) * .16s)}
+.ign{position:absolute;width:40px;height:40px;border-radius:50%;border:2px solid var(--cy);opacity:0;animation:ign 2.2s ease-out 1.2s forwards}
+.isub{margin-top:18px;font-family:var(--mono);font-size:12px;letter-spacing:.42em;color:var(--mut);opacity:0;animation:fadein 1s ease 2.3s forwards}
+html:not(.js) .intro{display:none}
+
+@keyframes ltr{0%{opacity:0;transform:translateY(24px) scale(1.15);filter:blur(14px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes ign{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(34)}}
+@keyframes fadein{to{opacity:1}}
+@keyframes introOut{to{opacity:0;visibility:hidden}}
+@keyframes enter{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes scrollup{to{transform:translateY(-50%)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes bar{0%,100%{height:5px}50%{height:22px}}
+
+@media (max-width:999px){
+  html,body{height:auto}
+  body{overflow-x:hidden;overflow-y:auto}
+  .os{height:auto;min-height:100dvh;display:flex;flex-direction:column}
+  .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:rgba(5,7,10,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .main{display:flex;flex-direction:column;gap:14px;overflow:visible;padding-bottom:16px;flex:none}
+  .center{order:1;height:min(92vw,56dvh);width:100%;flex:none}
+  .left{order:2;overflow:visible;flex:none}
+  .right{order:3;overflow:visible;flex:none}
+  .leds .led:not(:first-child),.clock{display:none}
+  .act{flex:none;max-height:none}
+  #log{flex:none;max-height:34dvh}
+  .cmdbar{position:sticky;bottom:0;z-index:30;margin-top:auto}
+}
+@media (max-width:420px){
+  .rail button{font-size:10px;letter-spacing:.08em}
+  .crumb{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+<div class="bgfx" aria-hidden="true"></div>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="vig" aria-hidden="true"></div>
+
+<div class="intro" aria-hidden="true">
+  <div class="ign"></div>
+  <div class="word"><span class="ilet" style="--i:0">J</span><span class="ilet" style="--i:1">A</span><span class="ilet" style="--i:2">R</span><span class="ilet" style="--i:3">V</span><span class="ilet" style="--i:4">I</span></div>
+  <div class="isub">REACTOR ONLINE</div>
+</div>
+
+<div class="os">
+  <header class="top">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="16" cy="16" r="4" fill="var(--cy)" stroke="none"/><circle cx="16" cy="16" r="9" stroke="#cdd5e0"/><circle cx="16" cy="16" r="13.5" stroke="var(--vi)" stroke-dasharray="3 4"/></svg>
+      <span>JARVI OS</span>
+    </div>
+    <span class="crumb">/ <b id="crumb">Core</b></span>
+    <span class="sp"></span>
+    <div class="leds"><span class="led net" id="netled">Local mode</span><span class="led">Vault sealed</span><span class="led">Egress 0 B</span></div>
+    <span class="clock" id="clock" aria-hidden="true">--:--:--</span>
+  </header>
+
+  <main class="main">
+    <aside class="left" id="left">
+      <nav class="rail" role="tablist" aria-label="Modules">
+        <button type="button" role="tab" data-go="home" aria-selected="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Core</button>
+        <button type="button" role="tab" data-go="voice" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voice</button>
+        <button type="button" role="tab" data-go="systems" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>Systems</button>
+        <button type="button" role="tab" data-go="devices" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="9" rx="1.5"/><rect x="15" y="9" width="6" height="10" rx="1.5"/><path d="M2 18h12"/></svg>Devices</button>
+        <button type="button" role="tab" data-go="vault" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/></svg>Vault</button>
+      </nav>
+
+      <div class="pan brainbar" id="brainpan">
+        <div class="bb-top"><span class="lab"><i></i>Local brain</span>
+          <select id="bsel" aria-label="Model size"><option value="fast">Fast · ~0.4 GB</option><option value="balanced" selected>Balanced · ~0.9 GB</option><option value="smart">Smarter · ~1.6 GB</option></select>
+          <button class="btn pri" type="button" id="bload">Load</button></div>
+        <div class="bprog" id="bprog" aria-hidden="true"><i></i></div>
+        <p class="bmsg" id="bmsg" role="status">Not loaded. The first load downloads the model once, then it runs offline on this device.</p>
+      </div>
+
+      <div class="pan" id="panel">
+        <section class="mod" data-m="home">
+          <p class="eyebrow">On-device AI operating system</p>
+          <h1 class="wordmark">JARVI</h1>
+          <p class="lead">Aapka data. Aapka device. Zero third-party cloud.</p>
+          <div class="btnrow">
+            <button class="btn pri" type="button" id="talk"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Talk to JARVI</button>
+            <button class="btn" type="button" data-say="Scan the core and pulse it">Run scan</button>
+          </div>
+        </section>
+        <section class="mod" data-m="voice" hidden>
+          <p class="eyebrow">Command deck</p>
+          <h2>Say everything at once.</h2>
+          <p class="sub">Give it a whole paragraph of orders and questions. JARVI splits them, runs each action in order and answers every question.</p>
+          <div class="try">
+            <button type="button" data-say="Open systems, make the theme violet and set a 1 minute timer"><small>Actions</small>Open systems, theme violet, 1 minute timer</button>
+            <button type="button" data-say="What is the capital of Japan? Also what is 18 percent of 2450, and explain DNS in one line"><small>Questions</small>Capital of Japan? 18% of 2450? DNS in one line</button>
+            <button type="button" data-say="Scan the core, expand it, and note: buy HDMI cables"><small>Mixed</small>Scan the core, expand it, note: buy HDMI cables</button>
+            <button type="button" data-say="Mujhe vault dikhao, theme gold karo aur batao 2 ka 12 power kitna hota hai"><small>Hinglish</small>Vault dikhao, theme gold karo, 2 ka 12 power</button>
+          </div>
+        </section>
+        <section class="mod" data-m="systems" hidden>
+          <p class="lab"><i></i>Diagnostics · simulated</p>
+          <div class="meter-row"><div class="t"><span>NPU load</span><b id="v-npu">41%</b></div><div class="meter" id="m-npu"></div></div>
+          <div class="meter-row"><div class="t"><span>Memory</span><b id="v-mem">3.2 / 8 GB</b></div><div class="meter" id="m-mem"></div></div>
+          <div class="meter-row"><div class="t"><span>Thermal</span><b id="v-tmp">41 °C</b></div><div class="meter" id="m-tmp"></div></div>
+          <div class="meter-row"><div class="t"><span>Latency</span><b id="v-lat">18 ms</b></div><div class="meter" id="m-lat"></div></div>
+          <div class="egress">0 B</div>
+          <p class="kv" style="margin-top:6px"><span>Outbound data · last 24 h</span></p>
+          <div class="term" aria-hidden="true"><div>
+            <p>[ ok ] vault sealed · keys on-device</p><p>[ ok ] model loaded · local runtime</p><p>[ ok ] voice pipeline · offline</p><p>[ ok ] outbound sockets · 0 open</p><p>[ ok ] memory index · encrypted</p><p>[ ok ] sensors · permission scoped</p>
+            <p>[ ok ] vault sealed · keys on-device</p><p>[ ok ] model loaded · local runtime</p><p>[ ok ] voice pipeline · offline</p><p>[ ok ] outbound sockets · 0 open</p><p>[ ok ] memory index · encrypted</p><p>[ ok ] sensors · permission scoped</p>
+          </div></div>
+        </section>
+        <section class="mod" data-m="devices" hidden>
+          <p class="lab"><i></i>One interface · five screen families</p>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><div><h3>iPhone</h3><p>Pocket command</p></div></div>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 18h2"/></svg></span><div><h3>iPad</h3><p>Wide canvas, split view</p></div></div>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10 5h4M11 19h2"/></svg></span><div><h3>Android</h3><p>Any size, any brand</p></div></div>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/></svg></span><div><h3>Laptop</h3><p>Full workstation</p></div></div>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 17v3.5"/></svg></span><div><h3>Fire TV</h3><p>Remote and voice ready</p></div></div>
+        </section>
+        <section class="mod" data-m="vault" hidden>
+          <p class="lab"><i></i>Privacy architecture</p>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg></span><div><h3>Zero cloud egress</h3><p>Inference, voice and memory run locally.</p></div></div>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span><div><h3>Sealed local vault</h3><p>Keys never leave this device.</p></div></div>
+          <div class="row3"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0V8z"/><path d="M12 16v5"/><path d="M3 3l18 18"/></svg></span><div><h3>Air-gap mode</h3><p>Blocks new model downloads. Everything else already runs on-device.</p></div><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Air-gap mode" data-airgap></button></div>
+        </section>
+      </div>
+    </aside>
+
+    <section class="center" id="center">
+      <div class="port" id="port">
+        <div class="glow"></div>
+        <div class="bz"></div>
+        <div class="bz2"></div>
+        <div class="sheen"></div>
+        <svg viewBox="0 0 200 200" aria-hidden="true" fill="none">
+          <circle class="r1" cx="100" cy="100" r="97" stroke="rgba(190,210,230,.35)" stroke-width="1" stroke-dasharray="1 3.4"/>
+          <circle class="r2" cx="100" cy="100" r="99.2" stroke="var(--cy)" stroke-width="1.4" stroke-dasharray="14 60" opacity=".7"/>
+        </svg>
+      </div>
+      <p class="cap"><b id="capstate">Standing by</b> · arc reactor</p>
+    </section>
+
+    <aside class="right">
+      <div class="pan"><p class="lab"><i></i>Signal</p><canvas class="scope" id="scope"></canvas><p class="kv"><span>Brain</span><b id="brain">Checking…</b></p></div>
+      <div class="pan"><p class="lab"><i></i>Network</p><div class="kv" style="margin-top:0"><span>Status</span><b id="netv">Local mode</b></div><div class="kv"><span>Outbound</span><b>0 B</b></div><div class="kv" style="align-items:center"><span>Air-gap</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Air-gap mode" data-airgap></button></div></div>
+      <div class="pan"><p class="lab"><i></i>Active</p><div class="active" id="active"></div></div>
+    </aside>
+  </main>
+
+  <section class="act" id="act" aria-label="Activity">
+    <div class="act-h"><span>Activity</span><span class="st" id="state">Standing by</span>
+      <button class="ib" id="vo" type="button" aria-pressed="true" aria-label="Spoken replies"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <button class="ib" id="lang" type="button" aria-label="Voice language" style="font-family:var(--mono);font-size:12px">EN</button>
+      <button class="ib" id="fold" type="button" aria-label="Collapse activity" aria-expanded="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    <div id="log" role="log" aria-live="polite"></div>
+  </section>
+
+  <footer class="cmdbar">
+    <div class="chips" id="chips">
+      <button type="button" data-say="Open systems, make the theme violet and set a 1 minute timer">Actions combo</button>
+      <button type="button" data-say="Capital of Japan? 18 percent of 2450? Explain DNS in one line">Questions combo</button>
+      <button type="button" data-say="Scan the core, expand it, and note: buy HDMI cables">Mixed combo</button>
+      <button type="button" data-say="Mujhe vault dikhao, theme gold karo aur 2 ka 12 power batao">Hinglish</button>
+      <button type="button" data-say="Enable air-gap mode">Air-gap on</button>
+      <button type="button" data-say="Disable air-gap mode">Air-gap off</button>
+    </div>
+    <div class="comp">
+      <button class="mic" id="mic" type="button" aria-label="Start voice input" aria-pressed="false">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
+      <textarea id="cmd" rows="1" placeholder="Say or type your commands…" aria-label="Command"></textarea>
+      <button class="send" id="send" type="button" aria-label="Send"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <div id="hintline" aria-live="polite"></div>
+    <p class="fine" id="fine"></p>
+  </footer>
+</div>
+
+<script>
+(function () {
+'use strict';
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var clamp = function (x, a, b) { return Math.max(a, Math.min(b, x)); };
+var sm = function (x) { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); };
+var rootEl = document.documentElement;
+var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+var S = { cy: [56, 232, 255], vi: [143, 107, 255], mod: 'home', mv: 0, ms: 0, md: 0, mk: 0, ex: 0, exT: 0, sp: 0, spT: 0, burst: 0, talk: 0, listen: 0, speaking: 0, mx: 0, my: 0, smx: 0, smy: 0, scanAt: -99, airgap: false, voiceOut: true, lang: 'en-IN', state: 'idle', npu: 0.41, mem: 0.4, tmp: 0.42 };
+var THEMES = {
+  cyan: ['#38e8ff', '#8f6bff'], violet: ['#b58cff', '#ff5dc8'], purple: ['#b58cff', '#ff5dc8'], red: ['#ff5470', '#ff9f43'],
+  green: ['#3ef0b0', '#2ea8ff'], gold: ['#ffc24d', '#ff6a3d'], yellow: ['#ffc24d', '#ff6a3d'], orange: ['#ffa24d', '#ff5d8f'],
+  blue: ['#4da3ff', '#7c5cff'], white: ['#e8f1ff', '#8fb4ff'], pink: ['#ff6ad5', '#8f6bff']
+};
+function hx(s) { var m = /^#?([0-9a-f]{6})$/i.exec(s || ''); var n = m ? parseInt(m[1], 16) : 0x38e8ff; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + clamp(a, 0, 1).toFixed(3) + ')'; }
+function applyTheme(name) {
+  var key = String(name || '').toLowerCase().trim(), pair = THEMES[key];
+  if (!pair && /^#?[0-9a-f]{6}$/i.test(key)) pair = [key.charAt(0) === '#' ? key : '#' + key, '#8f6bff'];
+  if (!pair) return false;
+  rootEl.style.setProperty('--cy', pair[0]); rootEl.style.setProperty('--vi', pair[1]); S.cy = hx(pair[0]); S.vi = hx(pair[1]); return true;
+}
+
+/* ---------- stage canvas: stars + arc reactor ---------- */
+var cv = $('#stage'), ctx = cv.getContext('2d'), port = $('#port'), center = $('#center'), scope = $('#scope'), sctx = scope.getContext('2d');
+var W = 0, H = 0, DPR = 1, small = false, T = 0, last = performance.now(), stars = [], bolts = [], lastBolt = 0, spinA = 0;
+var RINGS = [
+  { r: 0.40, n: 6, gap: 0.34, w: 6, s: 0.5, c: 'ti' }, { r: 0.50, n: 24, gap: 0.5, w: 3, s: -0.8, c: 'cy' },
+  { r: 0.60, n: 3, gap: 0.42, w: 9, s: 0.3, c: 'ti' }, { r: 0.70, n: 64, gap: 0.55, w: 2, s: -0.4, c: 'cy' },
+  { r: 0.80, n: 8, gap: 0.28, w: 5, s: 0.22, c: 'vi' }
+];
+var SATS = [{ r: 1, sp: 0.9, ph: 0 }, { r: 3, sp: -0.6, ph: 2 }, { r: 4, sp: 0.5, ph: 4 }, { r: 2, sp: -1.1, ph: 1 }, { r: 0, sp: 1.3, ph: 3 }];
+function setup() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2); W = window.innerWidth; H = window.innerHeight; small = W < 700;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  stars = []; var n = small ? 90 : 170;
+  for (var i = 0; i < n; i++) stars.push({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.9, tw: 0.6 + Math.random() * 2, p: Math.random() * 6.28 });
+  var sw = scope.clientWidth || 260, sh = scope.clientHeight || 84; scope.width = Math.round(sw * DPR); scope.height = Math.round(sh * DPR);
+  sizePort();
+}
+function sizePort() {
+  var r = center.getBoundingClientRect(), s = Math.floor(Math.min(r.width, r.height) - 56);
+  port.style.setProperty('--ps', clamp(s, 190, 760) + 'px');
+}
+window.addEventListener('resize', function () { setup(); });
+if (window.ResizeObserver) new ResizeObserver(sizePort).observe(center);
+window.addEventListener('pointermove', function (e) { S.mx = (e.clientX / window.innerWidth - 0.5) * 2; S.my = (e.clientY / window.innerHeight - 0.5) * 2; }, { passive: true });
+
+function ringArcs(cx, cy, r, n, gap, w, rotA, color) {
+  var seg = 6.2832 / n, span = seg * (1 - gap); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.beginPath();
+  for (var i = 0; i < n; i++) { var a0 = rotA + i * seg; ctx.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r); ctx.arc(cx, cy, r, a0, a0 + span); }
+  ctx.stroke();
+}
+function gauge(cx, cy, r, v, col, amt) {
+  if (amt < 0.01) return; ctx.lineWidth = 8; ctx.strokeStyle = rgba([255, 255, 255], 0.09 * amt); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.stroke();
+  ctx.strokeStyle = rgba(col, 0.95 * amt); ctx.beginPath(); ctx.arc(cx, cy, r, -1.5708, -1.5708 + v * 6.2832); ctx.stroke();
+}
+
+function drawStage(dt) {
+  var i, k, cy2 = S.cy, vic = S.vi;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  for (i = 0; i < stars.length; i++) {
+    var s = stars[i], tw = 0.5 + 0.5 * Math.sin(T * s.tw + s.p), x = ((s.x * W + T * s.z * 4 - S.smx * s.z * 16) % W + W) % W, y = s.y * H - S.smy * s.z * 10;
+    ctx.fillStyle = rgba(i % 7 === 0 ? cy2 : [220, 232, 245], (0.2 + 0.55 * s.z) * (0.4 + 0.6 * tw)); ctx.fillRect(x, y, s.z * 1.5, s.z * 1.5);
+  }
+  var rect = port.getBoundingClientRect(), R0 = rect.width / 2;
+  if (rect.bottom < -40 || rect.top > H + 40 || R0 < 20) return;
+  var cx = rect.left + R0, cy = rect.top + R0;
+  var ig = sm((T - 1.2) / 2.4), R = R0 * 0.82 * (0.15 + 0.85 * ig), a = ig;
+  var hi = 1 + S.listen * 0.45 + S.talk * 0.3, ex = 1 + S.ex * 0.12;
+  var rotMul = 1 + S.sp;
+  spinA += dt * rotMul;
+  ctx.globalAlpha = a;
+
+  /* chamber */
+  var dg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R0 * 0.97);
+  dg.addColorStop(0, 'rgba(3,10,18,0.78)'); dg.addColorStop(1, 'rgba(2,5,9,0.94)'); ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(cx, cy, R0 * 0.97, 0, 6.2832); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R0 * 0.965, 0, 6.2832); ctx.clip();
+
+  ctx.globalCompositeOperation = 'lighter';
+  /* plasma core */
+  for (k = 0; k < 4; k++) {
+    var bx = cx + Math.cos(T * 0.7 + k * 2.1) * R * 0.06 * hi, by = cy + Math.sin(T * 0.9 + k * 1.7) * R * 0.06 * hi, br = R * (0.34 + 0.04 * Math.sin(T * 2 + k) + 0.05 * S.talk) * ex * hi;
+    var g = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+    g.addColorStop(0, k === 0 ? 'rgba(255,255,255,0.95)' : rgba(cy2, 0.6)); g.addColorStop(0.45, rgba(k % 2 ? vic : cy2, 0.32)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, br, 0, 6.2832); ctx.fill();
+  }
+  /* rays */
+  ctx.lineWidth = 1; ctx.strokeStyle = rgba(cy2, 0.1 * hi); ctx.beginPath();
+  for (i = 0; i < 28; i++) { var ra = i / 28 * 6.2832 + spinA * 0.12, r1 = R * 0.12, r2 = R * (0.5 + 0.35 * ((i * 7) % 5) / 5); ctx.moveTo(cx + Math.cos(ra) * r1, cy + Math.sin(ra) * r1); ctx.lineTo(cx + Math.cos(ra) * r2, cy + Math.sin(ra) * r2); }
+  ctx.stroke();
+
+  /* rings */
+  ctx.globalCompositeOperation = 'source-over';
+  var shrink = 1 - 0.14 * S.mk;
+  for (i = 0; i < RINGS.length; i++) {
+    var rg = RINGS[i], rr = R * rg.r / 0.8 * shrink * ex, ox = S.smx * (i + 1) * -2.2, oy = S.smy * (i + 1) * -2.2, rot = spinA * rg.s * 1.2 + i;
+    var col = rg.c === 'ti' ? 'rgba(212,220,232,0.85)' : rg.c === 'cy' ? rgba(cy2, 0.9) : rgba(vic, 0.9);
+    if (rg.c === 'ti') ringArcs(cx + ox, cy + oy, rr, rg.n, rg.gap, rg.w + 3, rot, 'rgba(60,70,86,0.7)');
+    ringArcs(cx + ox, cy + oy, rr, rg.n, rg.gap, rg.w, rot, col);
+    if (rg.c !== 'ti') { ctx.globalCompositeOperation = 'lighter'; ringArcs(cx + ox, cy + oy, rr, rg.n, rg.gap, rg.w * 2.4, rot, rgba(rg.c === 'cy' ? cy2 : vic, 0.1 * hi)); ctx.globalCompositeOperation = 'source-over'; }
+  }
+  /* systems gauges */
+  gauge(cx, cy, R * 0.5 / 0.8 * shrink * ex, S.npu, cy2, S.ms); gauge(cx, cy, R * 0.7 / 0.8 * shrink * ex, S.mem, vic, S.ms); gauge(cx, cy, R * 0.9 / 0.8 * shrink * ex, S.tmp, [255, 200, 120], S.ms);
+  /* voice bars */
+  var nb = small ? 72 : 112, va = Math.max(S.listen, S.talk, S.mv * 0.55), base = R * 1.06; ctx.lineWidth = 2; ctx.strokeStyle = rgba(cy2, 0.3 + 0.55 * va); ctx.beginPath();
+  for (i = 0; i < nb; i++) {
+    var ba = i / nb * 6.2832 + spinA * 0.05, noise = Math.abs(Math.sin(i * 0.7 + T * 6) * Math.sin(i * 0.31 - T * 4)), len = R * (0.012 + (0.02 + 0.13 * va) * (0.25 + noise));
+    ctx.moveTo(cx + Math.cos(ba) * base, cy + Math.sin(ba) * base); ctx.lineTo(cx + Math.cos(ba) * (base + len), cy + Math.sin(ba) * (base + len));
+  }
+  ctx.stroke();
+
+  /* shield (vault) and device nodes */
+  if (S.mk > 0.02) {
+    ctx.strokeStyle = rgba(vic, 0.9 * S.mk); ctx.lineWidth = 2.5; ctx.fillStyle = rgba(vic, 0.1 * S.mk); ctx.beginPath();
+    for (i = 0; i < 6; i++) { var ha = i / 6 * 6.2832 - 1.5708 + spinA * 0.1, hr = R * 0.58 * (1 + 0.03 * Math.sin(T * 2)); i ? ctx.lineTo(cx + Math.cos(ha) * hr, cy + Math.sin(ha) * hr) : ctx.moveTo(cx + Math.cos(ha) * hr, cy + Math.sin(ha) * hr); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = rgba([255, 255, 255], 0.85 * S.mk); ctx.beginPath(); ctx.arc(cx, cy - R * 0.03, R * 0.055, 0, 6.2832); ctx.fill(); ctx.fillRect(cx - R * 0.018, cy - R * 0.03, R * 0.036, R * 0.12);
+  }
+  if (S.md > 0.02) {
+    for (i = 0; i < 5; i++) {
+      var da = -1.5708 + i * 1.2566 + spinA * 0.08, dx = cx + Math.cos(da) * R * 1.04, dy = cy + Math.sin(da) * R * 1.04;
+      ctx.strokeStyle = rgba(cy2, 0.25 * S.md); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(dx, dy); ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = rgba(cy2, 0.35 * S.md); ctx.beginPath(); ctx.arc(dx, dy, 13, 0, 6.2832); ctx.fill(); ctx.fillStyle = rgba([240, 252, 255], 0.95 * S.md); ctx.beginPath(); ctx.arc(dx, dy, 4, 0, 6.2832); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  /* satellites */
+  ctx.globalCompositeOperation = 'lighter';
+  for (i = 0; i < SATS.length; i++) {
+    var st = SATS[i], sr = R * RINGS[st.r].r / 0.8 * shrink * ex, sa = st.ph + T * st.sp * rotMul;
+    ctx.strokeStyle = rgba(cy2, 0.5); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, sr, st.sp > 0 ? sa - 0.4 : sa, st.sp > 0 ? sa : sa + 0.4); ctx.stroke();
+    var sx = cx + Math.cos(sa) * sr, sy = cy + Math.sin(sa) * sr; ctx.fillStyle = rgba(cy2, 0.3); ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 6.2832); ctx.fill(); ctx.fillStyle = 'rgba(245,253,255,0.95)'; ctx.beginPath(); ctx.arc(sx, sy, 2.6, 0, 6.2832); ctx.fill();
+  }
+  /* lightning */
+  var interval = (S.talk > 0.3 || S.listen > 0.3) ? 0.12 : S.burst > 0.3 ? 0.06 : 0.6;
+  if (T - lastBolt > interval && bolts.length < 5) {
+    lastBolt = T; var ba2 = Math.random() * 6.2832, bp = [], steps = 8, maxr = R * (0.6 + Math.random() * 0.3);
+    for (i = 0; i <= steps; i++) { var rr2 = R * 0.14 + (maxr - R * 0.14) * i / steps, jit = (Math.random() - 0.5) * R * 0.09 * (i > 0 && i < steps ? 1 : 0), aa = ba2 + jit / Math.max(rr2, 1); bp.push([cx + Math.cos(aa) * rr2, cy + Math.sin(aa) * rr2]); }
+    bolts.push({ p: bp, life: 1 });
+  }
+  for (i = bolts.length - 1; i >= 0; i--) {
+    var b = bolts[i]; b.life -= dt * 2.4; if (b.life <= 0) { bolts.splice(i, 1); continue; }
+    ctx.strokeStyle = rgba([225, 250, 255], b.life * 0.9); ctx.lineWidth = 1.4; ctx.beginPath(); for (k = 0; k < b.p.length; k++) k ? ctx.lineTo(b.p[k][0], b.p[k][1]) : ctx.moveTo(b.p[k][0], b.p[k][1]); ctx.stroke();
+    ctx.strokeStyle = rgba(cy2, b.life * 0.35); ctx.lineWidth = 5; ctx.stroke();
+  }
+  /* scan + burst */
+  var sp2 = (T - S.scanAt) / 3;
+  if (sp2 >= 0 && sp2 < 1) {
+    var sa2 = sp2 * 12.566; ctx.fillStyle = rgba(cy2, 0.26 * (1 - sp2)); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R * 1.12, sa2 - 0.7, sa2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = rgba([235, 253, 255], 0.9 * (1 - sp2)); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sa2) * R * 1.12, cy + Math.sin(sa2) * R * 1.12); ctx.stroke();
+  }
+  if (S.burst > 0.02) { ctx.strokeStyle = rgba(cy2, S.burst * 0.8); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R * (0.4 + (1 - S.burst) * 0.75), 0, 6.2832); ctx.stroke(); }
+  ctx.restore(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+
+function drawScope() {
+  var w = scope.width, h = scope.height; sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, w, h);
+  var amp = 0.12 + 0.75 * Math.max(S.listen, S.talk), cy2 = S.cy;
+  sctx.strokeStyle = 'rgba(160,200,230,.12)'; sctx.lineWidth = 1; sctx.beginPath(); for (var gx = 1; gx < 8; gx++) { sctx.moveTo(w * gx / 8, 0); sctx.lineTo(w * gx / 8, h); } sctx.moveTo(0, h / 2); sctx.lineTo(w, h / 2); sctx.stroke();
+  sctx.strokeStyle = rgba(cy2, 0.95); sctx.lineWidth = 2 * DPR; sctx.shadowColor = rgba(cy2, 0.9); sctx.shadowBlur = 8; sctx.beginPath();
+  for (var x = 0; x <= w; x += 3) { var u = x / w, env = Math.sin(u * 3.1416), v = (Math.sin(u * 22 + T * 6) * 0.5 + Math.sin(u * 9 - T * 3.3) * 0.35 + Math.sin(u * 41 + T * 11) * 0.15 * (amp > 0.3 ? 1 : 0.3)) * env * amp; var y = h / 2 - v * h * 0.42; x ? sctx.lineTo(x, y) : sctx.moveTo(x, y); }
+  sctx.stroke(); sctx.shadowBlur = 0;
+}
+
+/* LED meters */
+['npu', 'mem', 'tmp', 'lat'].forEach(function (id) { var m = $('#m-' + id); for (var i = 0; i < 24; i++) m.appendChild(document.createElement('i')); });
+function setMeter(id, frac, txt) {
+  var m = $('#m-' + id), v = $('#v-' + id), n = Math.round(clamp(frac, 0, 1) * 24), kids = m.children;
+  for (var i = 0; i < 24; i++) { kids[i].className = i < n ? (i > 19 ? 'on hot' : 'on') : ''; }
+  v.textContent = txt;
+}
+var lastDiag = 0;
+function diag(now) {
+  if (now - lastDiag < 450) return; lastDiag = now; var t = now / 1000;
+  var npu = 0.41 + 0.22 * Math.sin(t * 0.7) + 0.08 * Math.sin(t * 2.3), mem = (3.2 + 0.5 * Math.sin(t * 0.4) + 0.15 * Math.sin(t * 1.9)), tmp = 41 + 3 * Math.sin(t * 0.3), lat = 18 + 5 * Math.sin(t * 1.1) + 2 * Math.sin(t * 3.1);
+  S.npu = clamp(npu, 0.05, 1); S.mem = mem / 8; S.tmp = (tmp - 20) / 50;
+  setMeter('npu', npu, Math.round(npu * 100) + '%'); setMeter('mem', mem / 8, mem.toFixed(1) + ' / 8 GB'); setMeter('tmp', (tmp - 20) / 50, Math.round(tmp) + ' °C'); setMeter('lat', lat / 60, Math.round(lat) + ' ms');
+}
+setInterval(function () { var d = new Date(); var p = function (n) { return (n < 10 ? '0' : '') + n; }; $('#clock').textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }, 1000);
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  try {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt * (reduced ? 0.25 : 1);
+    S.ex += (S.exT - S.ex) * 0.05; S.sp += (S.spT - S.sp) * 0.04; S.burst *= 0.965;
+    S.talk += ((S.speaking > 0 ? 1 : 0) - S.talk) * 0.1; S.listen += ((S.state === 'listen' ? 1 : 0) - S.listen) * 0.08;
+    S.smx += (S.mx - S.smx) * 0.06; S.smy += (S.my - S.smy) * 0.06;
+    S.mv += ((S.mod === 'voice' ? 1 : 0) - S.mv) * 0.07; S.ms += ((S.mod === 'systems' ? 1 : 0) - S.ms) * 0.07; S.md += ((S.mod === 'devices' ? 1 : 0) - S.md) * 0.07; S.mk += ((S.mod === 'vault' ? 1 : 0) - S.mk) * 0.07;
+    drawStage(dt); drawScope(); diag(now);
+  } catch (err) { /* keep animating */ }
+}
+setup(); requestAnimationFrame(frame);
+
+/* ---------- modules ---------- */
+var MODS = { home: 'Core', voice: 'Voice', systems: 'Systems', devices: 'Devices', vault: 'Vault' };
+var ALIAS = { hero: 'home', home: 'home', top: 'home', core: 'home', voice: 'voice', command: 'voice', systems: 'systems', diagnostics: 'systems', interface: 'devices', devices: 'devices', initialize: 'vault', cta: 'vault', end: 'vault', bottom: 'vault', vault: 'vault', privacy: 'vault' };
+function showModule(id, fromTask) {
+  if (!MODS[id]) return false; S.mod = id;
+  $$('.mod').forEach(function (s) { var on = s.getAttribute('data-m') === id; if (on && s.hidden) { s.hidden = false; s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; } else if (!on) s.hidden = true; });
+  $$('.rail button').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-go') === id)); });
+  $('#crumb').textContent = MODS[id]; S.burst = 0.7; S.sp = 1.6;
+  if (fromTask && window.matchMedia && window.matchMedia('(max-width:999px)').matches) { try { $('#center').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } }
+  return true;
+}
+$$('.rail button').forEach(function (b) { b.addEventListener('click', function () { showModule(b.getAttribute('data-go')); }); });
+$('#fold').addEventListener('click', function () { var m = $('#act').classList.toggle('min'); this.setAttribute('aria-expanded', String(!m)); this.style.transform = m ? 'rotate(180deg)' : ''; });
+
+/* ---------- assistant ---------- */
+var log = $('#log'), cmd = $('#cmd'), sendBtn = $('#send'), micBtn = $('#mic'), hintEl = $('#hintline');
+var sample = null, busy = false, ctl = null, hist = [], chain = Promise.resolve(), timers = [], notes = [], timerTick = 0;
+function setState(s, label) { S.state = s; $('#state').textContent = label; $('#capstate').textContent = label; }
+function add(cls, text, title) {
+  var el = document.createElement('div'); el.className = cls;
+  if (title !== undefined) { var b = document.createElement('b'), pp = document.createElement('p'); b.textContent = title; pp.textContent = text; el.appendChild(b); el.appendChild(pp); } else el.textContent = text;
+  log.appendChild(el); log.scrollTop = log.scrollHeight; return el;
+}
+function sys(t) { return add('msg sys', t); }
+function setHint(t) { hintEl.textContent = t || ''; }
+function speak(text) {
+  if (!S.voiceOut || !('speechSynthesis' in window) || !text) return;
+  try { var u = new SpeechSynthesisUtterance(String(text).slice(0, 600)); u.lang = /[ऀ-ॿ]/.test(text) ? 'hi-IN' : (S.lang === 'hi-IN' ? 'hi-IN' : 'en-IN'); u.rate = 1.03; u.onstart = function () { S.speaking++; }; u.onend = u.onerror = function () { S.speaking = Math.max(0, S.speaking - 1); }; window.speechSynthesis.speak(u); } catch (e) { }
+}
+function beep() { try { var AC = window.AudioContext || window.webkitAudioContext, a = new AC(); [0, 0.25, 0.5].forEach(function (d) { var o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.12; o.connect(g); g.connect(a.destination); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.15); }); } catch (e) { } }
+
+function renderActive() {
+  var box = $('#active'); box.textContent = '';
+  timers.forEach(function (t) { var s = document.createElement('span'); s.className = 'tag t'; var left = Math.max(0, Math.ceil((t.end - Date.now()) / 1000)), m = Math.floor(left / 60), sec = left % 60; s.textContent = t.label + ' '; var b = document.createElement('b'); b.textContent = m + ':' + (sec < 10 ? '0' : '') + sec; s.appendChild(b); box.appendChild(s); });
+  notes.forEach(function (n) { var s = document.createElement('span'); s.className = 'tag'; s.textContent = '▪ ' + n; box.appendChild(s); });
+}
+function tickTimers() {
+  var now = Date.now(); timers.filter(function (t) { return t.end <= now; }).forEach(function (t) { sys('Timer finished: ' + t.label); beep(); speak('Timer finished. ' + t.label); S.burst = 1; });
+  timers = timers.filter(function (t) { return t.end > now; }); renderActive(); if (!timers.length) { clearInterval(timerTick); timerTick = 0; }
+}
+try { var sv = JSON.parse(localStorage.getItem('jarvi-notes') || '[]'); if (Array.isArray(sv)) notes = sv.slice(0, 8).map(String); } catch (e) { }
+
+function labelFor(t) {
+  switch (t.kind) {
+    case 'goto': return 'Opening ' + (MODS[ALIAS[String(t.target || '').toLowerCase()]] || 'module');
+    case 'theme': return 'Setting theme: ' + String(t.color || ''); case 'core': return 'Core: ' + String(t.mode || '');
+    case 'timer': return 'Starting timer'; case 'note': return 'Saving note'; case 'scan': return 'Scanning core';
+    case 'airgap': return t.on === false ? 'Leaving air-gap' : 'Entering air-gap'; case 'clear': return 'Clearing activity'; default: return 'Working';
+  }
+}
+function setAirgap(on) {
+  S.airgap = !!on; document.body.classList.toggle('airgap', S.airgap);
+  $$('[data-airgap]').forEach(function (b) { b.setAttribute('aria-checked', String(S.airgap)); });
+  $('#netled').textContent = S.airgap ? 'Air-gap' : 'Local mode'; $('#netv').textContent = S.airgap ? 'Air-gap' : 'Local mode'; updateBrain();
+}
+$$('[data-airgap]').forEach(function (b) { b.addEventListener('click', function () { setAirgap(!S.airgap); S.burst = 0.8; }); });
+var EXEC = {
+  goto: function (t) { var id = ALIAS[String(t.target || '').toLowerCase()]; if (!id) throw new Error('Unknown module'); showModule(id, true); return 'Opened ' + MODS[id]; },
+  theme: function (t) { if (!applyTheme(t.color)) throw new Error('Unknown color: ' + t.color); return 'Theme set to ' + t.color; },
+  core: function (t) {
+    var m = String(t.mode || '').toLowerCase();
+    if (m === 'expand') { S.exT = 0.8; setTimeout(function () { S.exT = 0; }, 9000); } else if (m === 'calm') { S.exT = -0.4; S.spT = -0.7; setTimeout(function () { S.exT = 0; S.spT = 0; }, 9000); }
+    else if (m === 'pulse') S.burst = 1; else if (m === 'spin') { S.spT = 3; setTimeout(function () { S.spT = 0; }, 6000); } else throw new Error('Unknown core mode');
+    return 'Core: ' + m;
+  },
+  timer: function (t) {
+    var sec = Math.round(Number(t.seconds)); if (!(sec > 0) || sec > 86400) throw new Error('Bad timer length');
+    var label = String(t.label || '').trim() || (sec >= 60 ? Math.round(sec / 60 * 10) / 10 + ' min' : sec + ' s');
+    timers.push({ label: label, end: Date.now() + sec * 1000 }); renderActive(); if (!timerTick) timerTick = setInterval(tickTimers, 1000); return 'Timer started: ' + label;
+  },
+  note: function (t) { var x = String(t.text || '').trim().slice(0, 120); if (!x) throw new Error('Empty note'); notes.push(x); notes = notes.slice(-8); try { localStorage.setItem('jarvi-notes', JSON.stringify(notes)); } catch (e) { } renderActive(); return 'Noted: ' + x; },
+  scan: function () { S.scanAt = T; S.burst = 0.8; return 'Scan sweep complete (demo)'; },
+  airgap: function (t) { setAirgap(t.on !== false); return S.airgap ? 'Air-gap on: new downloads blocked' : 'Air-gap off: downloads allowed'; },
+  clear: function () { log.textContent = ''; hist = []; return 'Cleared'; }
+};
+function runTask(t) {
+  return new Promise(function (resolve) {
+    var kind = String(t && t.kind || '');
+    if (kind === 'answer') { var txt = String(t.text || '').trim(); if (!txt) return resolve(); add('ans', txt, String(t.title || 'Answer').slice(0, 80)); speak(String(t.say || txt)); S.burst = Math.max(S.burst, 0.35); return setTimeout(resolve, 250); }
+    if (kind === 'unsupported') { var u = add('task bad', String(t.text || 'That is not possible from this page.')); var ic = document.createElement('i'); ic.className = 'tic'; u.insertBefore(ic, u.firstChild); speak(String(t.say || '')); return setTimeout(resolve, 200); }
+    if (kind === 'ask') {
+      var q = String(t.q || '').trim(); if (!q) return resolve();
+      var card = add('ans', '…', q.length > 60 ? q.slice(0, 57) + '…' : q), ptxt = card.querySelector('p');
+      if (!llm.engine) { ptxt.textContent = llm.loading ? 'The local brain is still loading. Ask again in a moment.' : 'The local brain is not loaded yet. Choose a model in the Local brain bar and tap Load. Actions and simple maths work without it.'; return setTimeout(resolve, 250); }
+      return brainAnswer(q, function (p) { ptxt.textContent = p; log.scrollTop = log.scrollHeight; }).then(function (ans) {
+        if (!ans) ptxt.textContent = 'No answer.'; else speak(ans);
+        S.burst = Math.max(S.burst, 0.35); setTimeout(resolve, 250);
+      }).catch(function () { ptxt.textContent = 'The model hit an error. Try again, or reload the brain.'; resolve(); });
+    }
+    if (!EXEC[kind]) return resolve();
+    var row = document.createElement('div'); row.className = 'task'; var ti = document.createElement('i'); ti.className = 'tic'; var tl = document.createElement('span'); tl.textContent = labelFor(t) + '…'; row.appendChild(ti); row.appendChild(tl); log.appendChild(row); log.scrollTop = log.scrollHeight;
+    setTimeout(function () {
+      try { var res = EXEC[kind](t); row.className = 'task ok'; tl.textContent = res; if (t.say) speak(String(t.say)); } catch (err) { row.className = 'task bad'; tl.textContent = 'Could not do that: ' + (err && err.message ? err.message : 'error'); }
+      log.scrollTop = log.scrollHeight; setTimeout(resolve, 380);
+    }, 420);
+  });
+}
+function enqueue(t) { chain = chain.then(function () { return runTask(t); }).catch(function () { }); }
+function handleLine(line) {
+  var c = String(line).trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (c.charAt(0) !== '{') return false;
+  try { var o = JSON.parse(c); if (o && o.kind) { enqueue(o); return true; } } catch (e) { } return false;
+}
+function localParse(text) {
+  var parts = text.split(/\s*(?:,(?!\d)|\.(?!\d)|;|\?|\band\b|\bthen\b|\balso\b|\baur\b|\bphir\b|\bfir\b|और|फिर)\s*/i).filter(function (x) { return x && x.trim(); }), out = [];
+  parts.forEach(function (raw) {
+    var s = raw.toLowerCase(), m, t = null, colorWord = null;
+    Object.keys(THEMES).forEach(function (k) { if (!colorWord && new RegExp('\\b' + k + '\\b').test(s)) colorWord = k; });
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*(hour|hr|minute|min|second|sec)/)) && /timer|remind|alarm|countdown/.test(s)) { var n = parseFloat(m[1]), u = m[2].charAt(0); t = { kind: 'timer', seconds: Math.round(n * (u === 'h' ? 3600 : u === 'm' ? 60 : 1)) }; }
+    else if (/air.?gap/.test(s)) t = { kind: 'airgap', on: !/\b(off|disable|band|leave|exit)\b/.test(s) };
+    else if (/\bscan\b/.test(s)) t = { kind: 'scan' };
+    else if (/\b(expand|bigger|zoom|grow)\b/.test(s)) t = { kind: 'core', mode: 'expand' };
+    else if (/\b(calm|slow)\b/.test(s)) t = { kind: 'core', mode: 'calm' };
+    else if (/\bpulse\b/.test(s)) t = { kind: 'core', mode: 'pulse' };
+    else if (/\b(spin|rotate)\b/.test(s)) t = { kind: 'core', mode: 'spin' };
+    else if (/\b(note|remember|likh)\b/.test(s)) t = { kind: 'note', text: raw.replace(/^.*?\b(note|remember|likh(?:o)?)\b:?\s*/i, '') || raw };
+    else if (colorWord && /theme|colou?r|rang|make|turn|change|karo|set/.test(s)) t = { kind: 'theme', color: colorWord };
+    else if (/\b(clear|reset)\b/.test(s)) t = { kind: 'clear' };
+    else if (/core|vault|dikhao|show|open|go to|take me|kholo|chalo/.test(s)) {
+      var tg = /system|diagnos/.test(s) ? 'systems' : /interface|device/.test(s) ? 'devices' : /voice|command/.test(s) ? 'voice' : /vault|privacy|secur|init|\bend\b|bottom/.test(s) ? 'vault' : /home|top|hero|start|upar/.test(s) ? 'home' : /core/.test(s) ? 'home' : null;
+      if (tg) t = { kind: 'goto', target: tg };
+    }
+    out.push(t || guess(raw));
+  });
+  return out;
+}
+/* ---------- on-device brain (WebLLM, WebGPU) ---------- */
+var LLM_LIB = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm';
+var MODELS = {
+  fast: { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', name: 'Fast' },
+  balanced: { id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC', name: 'Balanced' },
+  smart: { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name: 'Smarter' }
+};
+var llm = { engine: null, loading: false, key: null, pct: 0 };
+var bar = $('#bprog'), bmsg = $('#bmsg'), bsel = $('#bsel'), bbtn = $('#bload');
+function brainMsg(t) { bmsg.textContent = t; }
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+function updateBrain() {
+  var b = $('#brain');
+  if (llm.loading) b.textContent = 'Loading ' + Math.round(llm.pct * 100) + '%';
+  else if (llm.engine) { b.textContent = MODELS[llm.key].name + ' · on-device'; bbtn.textContent = 'Reload'; }
+  else b.textContent = 'Not loaded';
+  $('#fine').textContent = 'Everything runs on this device: actions use local rules, answers use the on-device model, voice uses an on-device Whisper model. Nothing is sent to an AI service.';
+}
+async function loadBrain(key, quiet) {
+  if (llm.loading) return;
+  key = MODELS[key] ? key : 'balanced';
+  if (S.airgap && lsGet('jarvi-brain-ok-' + key) !== '1') { brainMsg('Air-gap is on, so the first download is blocked. Turn air-gap off once to download this model.'); return; }
+  if (!navigator.gpu) { brainMsg('This browser has no WebGPU. On iPhone use iOS 26 or newer (WebGPU is on by default there), or enable WebGPU under Settings > Safari > Advanced > Feature Flags. On Android use a recent Chrome.'); return; }
+  llm.loading = true; llm.pct = 0; bbtn.disabled = true; bsel.disabled = true; bar.style.setProperty('--p', '0%'); updateBrain();
+  try {
+    if (llm.engine) { try { await llm.engine.unload(); } catch (e) { } llm.engine = null; }
+    var lib = await import(LLM_LIB);
+    llm.engine = await lib.CreateMLCEngine(MODELS[key].id, {
+      initProgressCallback: function (r) { llm.pct = r.progress || 0; bar.style.setProperty('--p', (llm.pct * 100).toFixed(0) + '%'); brainMsg(r.text || 'Loading…'); updateBrain(); }
+    });
+    llm.key = key; lsSet('jarvi-brain', key); lsSet('jarvi-brain-ok-' + key, '1'); bar.style.setProperty('--p', '100%');
+    brainMsg('Ready. The ' + MODELS[key].name + ' model runs on this device.');
+  } catch (e) {
+    llm.engine = null; bar.style.setProperty('--p', '0%');
+    brainMsg(/memory|alloc|oom|device lost/i.test(String(e && e.message)) ? 'Not enough memory for this model. Close other tabs and choose Fast.' : 'Could not load the model. The first download needs internet. If it keeps failing, choose Fast.');
+  }
+  llm.loading = false; bbtn.disabled = false; bsel.disabled = false; updateBrain();
+}
+bbtn.addEventListener('click', function () { loadBrain(bsel.value); });
+var SYS = 'You are JARVI, a calm, concise assistant running fully on the user\'s own device. Answer in 1 to 3 short plain sentences. No markdown, no lists, no emoji. Reply in the same language and script as the question; Hinglish in Roman script stays Hinglish. If the answer needs live data (weather, news, prices, scores) or you are not sure, say so briefly instead of guessing.';
+var qhist = [];
+async function brainAnswer(q, onDelta) {
+  var msgs = [{ role: 'system', content: SYS }].concat(qhist.slice(-4), [{ role: 'user', content: q }]), out = '';
+  var stream = await llm.engine.chat.completions.create({ messages: msgs, stream: true, max_tokens: 220, temperature: 0.4 });
+  for await (var chunk of stream) { var d = chunk.choices && chunk.choices[0] && chunk.choices[0].delta && chunk.choices[0].delta.content; if (d) { out += d; onDelta(out); } }
+  out = out.trim(); qhist.push({ role: 'user', content: q }, { role: 'assistant', content: out }); qhist = qhist.slice(-8);
+  return out;
+}
+
+/* simple maths done locally (small models are bad at arithmetic) */
+function num(s) { return parseFloat(String(s).replace(/,/g, '')); }
+function fmt(n) { return Number.isFinite(n) ? String(Math.round(n * 1e6) / 1e6) : 'undefined'; }
+function guess(raw) {
+  var s = raw.toLowerCase().replace(/\s+/g, ' '), m, r = null, expr = '', N = '(\\d[\\d,]*(?:\\.\\d+)?)';
+  if ((m = s.match(new RegExp(N + '\\s*(?:%|percent|per cent|pratishat)\\s*(?:of|ka|ki|ke)\\s*' + N)))) { r = num(m[1]) / 100 * num(m[2]); expr = m[1] + '% of ' + m[2]; }
+  else if ((m = s.match(new RegExp(N + '\\s*(?:ka|ki|ke)\\s*(\\d+)\\s*(?:power|ghat)'))) || (m = s.match(new RegExp(N + '\\s*(?:\\^|\\*\\*|to the power(?: of)?|raised to|power)\\s*(\\d+)')))) { r = Math.pow(num(m[1]), num(m[2])); expr = m[1] + ' ^ ' + m[2]; }
+  else if ((m = s.match(new RegExp(N + '\\s*(plus|minus|times|multiplied by|into|divided by|\\+|\\*|x|\\/)\\s*' + N)))) {
+    var a = num(m[1]), b = num(m[3]), o = m[2];
+    r = /plus|\+/.test(o) ? a + b : /minus/.test(o) ? a - b : /divided|\//.test(o) ? a / b : a * b; expr = m[1] + ' ' + o + ' ' + m[3];
+  }
+  if (r !== null) { var v = fmt(r); return { kind: 'answer', title: expr, text: expr + ' = ' + v, say: expr.replace('%', ' percent').replace('^', ' to the power ') + ' is ' + v }; }
+  return { kind: 'ask', q: raw.trim() };
+}
+
+async function submit(text) {
+  text = String(text || '').trim(); if (!text || busy) return;
+  stopListening(true); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { } S.speaking = 0;
+  $('#act').classList.remove('min'); add('msg me', text); cmd.value = ''; autoGrow(); setHint('');
+  busy = true; sendBtn.disabled = true; setState('work', 'Working');
+  try { localParse(text).forEach(enqueue); await chain; }
+  finally { busy = false; sendBtn.disabled = false; setState('idle', 'Standing by'); }
+}
+sendBtn.addEventListener('click', function () { submit(cmd.value); });
+cmd.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(cmd.value); } });
+function autoGrow() { cmd.style.height = 'auto'; cmd.style.height = Math.min(110, cmd.scrollHeight) + 'px'; }
+cmd.addEventListener('input', autoGrow);
+$$('[data-say]').forEach(function (b) { b.addEventListener('click', function () { submit(b.getAttribute('data-say')); }); });
+
+/* ---------- voice input: on-device Whisper ---------- */
+var ASR_LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/+esm';
+var asr = { pipe: null, p: null }, rec = { on: false, stream: null, mr: null, chunks: [], ac: null, iv: 0, discard: false };
+function loadAsr() {
+  if (asr.pipe) return Promise.resolve(asr.pipe);
+  if (asr.p) return asr.p;
+  if (S.airgap && lsGet('jarvi-asr') !== '1') return Promise.reject(new Error('airgap'));
+  asr.p = (async function () {
+    var tf = await import(ASR_LIB);
+    var pipe = await tf.pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {
+      dtype: 'q8', device: 'wasm',
+      progress_callback: function (d) { if (d && d.status === 'progress' && typeof d.progress === 'number' && !rec.on) setHint('Loading speech model… ' + Math.round(d.progress) + '%'); }
+    });
+    asr.pipe = pipe; lsSet('jarvi-asr', '1'); return pipe;
+  })();
+  asr.p.catch(function () { asr.p = null; });
+  return asr.p;
+}
+async function toF32(blob) {
+  var buf = await blob.arrayBuffer(), AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+  var dec = await new Promise(function (res, rej) { ac.decodeAudioData(buf, res, rej); });
+  var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  var off = new OAC(1, Math.max(1, Math.ceil(dec.duration * 16000)), 16000), src = off.createBufferSource();
+  src.buffer = dec; src.connect(off.destination); src.start(0);
+  var out = await off.startRendering(); try { ac.close(); } catch (e) { }
+  return out.getChannelData(0);
+}
+function endTracks() {
+  clearInterval(rec.iv);
+  if (rec.stream) { rec.stream.getTracks().forEach(function (t) { t.stop(); }); rec.stream = null; }
+  if (rec.ac) { try { rec.ac.close(); } catch (e) { } rec.ac = null; }
+}
+function stopListening(discard) {
+  var wasOn = rec.on; rec.on = false; if (discard) rec.discard = true;
+  micBtn.classList.remove('on'); micBtn.setAttribute('aria-pressed', 'false'); micBtn.setAttribute('aria-label', 'Start voice input');
+  clearInterval(rec.iv);
+  if (rec.mr && rec.mr.state !== 'inactive') { try { rec.mr.stop(); } catch (e) { endTracks(); } }
+  else endTracks();
+  if (!wasOn && S.state === 'listen') setState('idle', 'Standing by');
+}
+async function transcribe(blob) {
+  setState('think', 'Transcribing'); setHint('Transcribing on this device…');
+  try {
+    var pipe = await loadAsr(), audio = await toF32(blob);
+    if (audio.length < 8000) { setHint('Did not catch that. Tap the mic and try again.'); setState('idle', 'Standing by'); return; }
+    var out = await pipe(audio, { language: S.lang === 'hi-IN' ? 'hindi' : 'english', task: 'transcribe', chunk_length_s: 30 });
+    var text = String(out && out.text || '').trim();
+    if (text.length < 2) { setHint('Did not catch that. Tap the mic and try again.'); setState('idle', 'Standing by'); return; }
+    cmd.value = text; autoGrow(); setHint(''); setState('idle', 'Standing by'); submit(text);
+  } catch (e) {
+    setState('idle', 'Standing by');
+    setHint(e && e.message === 'airgap' ? 'Air-gap is on and the speech model is not downloaded yet. Turn air-gap off once.' : 'Could not transcribe. The first use needs internet to download the speech model. You can also type.');
+  }
+}
+async function startListening() {
+  if (busy || rec.on) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) { setHint('This browser cannot record audio here. Type instead, or use the keyboard mic.'); cmd.focus(); return; }
+  try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { }
+  var stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { setHint('Microphone permission was denied. Allow it in the browser settings, or type instead.'); return; }
+  rec.stream = stream; rec.chunks = []; rec.discard = false;
+  try { rec.mr = new MediaRecorder(stream); } catch (e) { endTracks(); setHint('Recording is not supported here.'); return; }
+  rec.mr.ondataavailable = function (e) { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  rec.mr.onstop = function () {
+    var blob = new Blob(rec.chunks, { type: (rec.mr && rec.mr.mimeType) || 'audio/mp4' }), discard = rec.discard;
+    endTracks(); if (!discard) transcribe(blob); else if (S.state === 'listen') setState('idle', 'Standing by');
+  };
+  rec.mr.start(); rec.on = true; micBtn.classList.add('on'); micBtn.setAttribute('aria-pressed', 'true'); micBtn.setAttribute('aria-label', 'Stop voice input');
+  setState('listen', 'Listening'); setHint('Speak all your commands and questions, then pause.');
+  loadAsr().catch(function () { });
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext; rec.ac = new AC(); if (rec.ac.resume) rec.ac.resume();
+    var an = rec.ac.createAnalyser(); an.fftSize = 1024; rec.ac.createMediaStreamSource(stream).connect(an);
+    var data = new Uint8Array(an.fftSize), spoke = false, quiet = 0, t0 = Date.now();
+    rec.iv = setInterval(function () {
+      an.getByteTimeDomainData(data); var peak = 0; for (var i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128));
+      if (peak > 14) { spoke = true; quiet = 0; } else if (spoke) quiet += 100;
+      if ((spoke && quiet > 1800) || Date.now() - t0 > 45000) stopListening();
+    }, 100);
+  } catch (e) { }
+}
+micBtn.addEventListener('click', function () { if (rec.on) stopListening(); else startListening(); });
+$('#talk').addEventListener('click', function () { startListening(); });
+$('#lang').addEventListener('click', function () { S.lang = S.lang === 'en-IN' ? 'hi-IN' : 'en-IN'; this.textContent = S.lang === 'en-IN' ? 'EN' : 'HI'; setHint('Voice language: ' + (S.lang === 'en-IN' ? 'English' : 'Hindi')); if (rec.on) stopListening(true); });
+$('#vo').addEventListener('click', function () { S.voiceOut = !S.voiceOut; this.setAttribute('aria-pressed', String(S.voiceOut)); if (!S.voiceOut) { try { window.speechSynthesis.cancel(); } catch (e) { } S.speaking = 0; } setHint(S.voiceOut ? 'Spoken replies on.' : 'Spoken replies off.'); });
+
+/* boot */
+sys('Standing by. Everything runs on this device. Actions and simple maths work right away. Load the local brain to get answers to questions.');
+renderActive(); updateBrain();
+(function () {
+  var saved = lsGet('jarvi-brain');
+  if (saved && MODELS[saved]) { bsel.value = saved; if (lsGet('jarvi-brain-ok-' + saved) === '1') loadBrain(saved, true); }
+})();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { });
+})();
+</script>
+</body>
+</html>
